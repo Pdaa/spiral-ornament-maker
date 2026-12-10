@@ -1,0 +1,8 @@
+node_modules/
+tests/out/
+__pycache__/
+*.pyc
+# original third-party design files are not part of this repository
+*.stl
+*.mp4
+*.pkl

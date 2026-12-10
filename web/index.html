@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Spiral Ornament Maker</title>
+<meta name="claude:search" content="A browser tool that designs flat-printed twisting ring ornaments for 3D printing and exports them as STL. Pick a ring shape (circle, heart, star, leaf, tree, bauble and more), set the size, upload a picture or choose a pattern, and preview the spinning folded ornament before downloading. A picture can be pre-distorted so it only lines up when the ornament is twisted. Also known as a kinetic spinner, wind spinner or Spirify-style ornament generator.">
+<style>
+/* VOICE: an old green-phosphor terminal. One colour: green on black, monospace, square edges.
+   PICTURE: the live folded ornament, glowing green, about half the first screen.
+   LAYOUT: controls column left, stage right; stacked below 860px. */
+:root{color-scheme:dark;--bg:#000;--panel:#010801;--line:#0d4a1c;--ink:#39ff6a;--mute:#22b04a;--acc:#39ff6a;--dim:#03170a;--glow:0 0 6px rgba(57,255,106,.45)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 ui-monospace,"SF Mono",Menlo,Consolas,"Liberation Mono","Courier New",monospace;overflow-x:clip;text-shadow:var(--glow)}
+body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:9;background:repeating-linear-gradient(to bottom,rgba(0,0,0,0) 0 2px,rgba(0,0,0,.22) 2px 3px)}
+h1,h2{font-family:inherit;font-weight:700;margin:0}
+::selection{background:var(--acc);color:#000}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{padding:22px max(4vw,16px) 6px;display:flex;flex-wrap:wrap;gap:6px 18px;align-items:baseline}
+.top h1{font-size:clamp(22px,2.8vw,32px);line-height:1.1;letter-spacing:.02em}
+.top h1::before{content:"> ";color:var(--mute)}
+.cursor{display:inline-block;width:.6em;height:1em;margin-left:.15em;vertical-align:-.12em;background:var(--ink);box-shadow:var(--glow);animation:blink 1.06s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.top p{margin:0;color:var(--mute);max-width:70ch}
+.ver{font-size:13px;color:var(--mute)}
+.app{display:grid;grid-template-columns:330px minmax(0,1fr);gap:20px;padding:14px max(4vw,16px) 40px;max-width:1500px}
+@media(max-width:860px){.app{grid-template-columns:minmax(0,1fr)}.stagecol{order:-1}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:0;padding:16px}
+.ctl{display:grid;gap:16px}
+.grp h2{font-size:13px;margin-bottom:8px;color:var(--ink);text-transform:uppercase;letter-spacing:.08em}
+.grp h2::before{content:"## ";color:var(--mute)}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button,.btn{font:inherit;font-size:13px;color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:0;padding:9px 12px;min-height:40px;cursor:pointer;text-shadow:inherit}
+.seg button:hover,.btn:hover,.shapes button:hover{border-color:var(--ink)}
+.seg button[aria-pressed=true]{background:var(--acc);color:#000;border-color:var(--acc);font-weight:700;text-shadow:none;box-shadow:var(--glow)}
+.seg button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.row{display:grid;grid-template-columns:7.5em minmax(0,1fr) 3.6em;gap:8px;align-items:center;margin:6px 0;font-size:14px;color:var(--mute)}
+.row output{text-align:right;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+input[type=range]{width:100%;accent-color:var(--acc)}
+.chk{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--mute);margin:6px 0}
+.chk input{width:18px;height:18px;accent-color:var(--acc)}
+.txt{width:100%;font:inherit;font-size:16px;background:#000;color:var(--ink);border:1px solid var(--line);border-radius:0;caret-color:var(--ink);padding:8px 10px;margin-top:6px}
+.drop{display:block;border:1px dashed var(--line);border-radius:0;padding:12px;text-align:center;color:var(--mute);font-size:14px;cursor:pointer;margin-top:8px}
+.drop.on{border-color:var(--acc);color:var(--ink)}
+.note{font-size:13px;color:var(--mute);margin:6px 0 0}
+.hide{display:none!important}
+.shapes{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px}
+.shapes button{font:inherit;color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:0;text-shadow:inherit;cursor:pointer;display:grid;justify-items:center;gap:2px;padding:6px 2px 5px;font-size:12px;min-height:0}
+.shapes svg{width:34px;height:34px;display:block}
+.shapes path{fill:none;stroke:currentColor;stroke-width:6;filter:drop-shadow(0 0 2px rgba(57,255,106,.6))}
+.shapes button[aria-pressed=true]{background:var(--acc);color:#000;border-color:var(--acc);font-weight:700;text-shadow:none;box-shadow:var(--glow)}
+.shapes button[aria-pressed=true] path{filter:none}.shapes button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.presets{display:flex;gap:6px;margin-top:2px}.presets button{font:inherit;font-size:13px;color:var(--mute);background:none;border:1px solid var(--line);border-radius:0;padding:4px 10px;cursor:pointer}
+.warn{color:var(--ink);font-weight:700}
+.warn::before{content:"!! "}
+</style>
+<header class="top">
+  <h1>spiral_ornament_maker<span class="cursor" aria-hidden="true"></span></h1><span class="ver" id="ver"></span>
+</header>
+<main class="app">
+<section class="panel ctl" aria-label="Settings">
+  <div class="grp"><h2>Ring shape</h2>
+    <div class="shapes" id="design"></div>
+    <div class="row" id="sizeRow" style="margin-top:12px"><span>Size</span><input type="range" id="size" min="60" max="250" step="1" value="198"><output id="sizeO"></output></div>
+    <div class="row hide" id="spinRow"><span>Ring rotation</span><input type="range" id="spin" min="0" max="12" step="0.5" value="5"><output id="spinO"></output></div>
+    <div class="row" id="blendRow"><span id="blendLbl">Centre blend</span><input type="range" id="blend" min="0" max="100" step="5" value="40"><output id="blendO"></output></div>
+    <p class="note hide" id="blendNote"></p>
+    <p class="note hide" id="spinNote"></p>
+    <p class="note" id="sizeNote"></p>
+  </div>
+  <div class="grp"><h2>Mode</h2>
+    <div class="seg" id="mode"></div>
+    <p class="note" id="modeNote"></p>
+  </div>
+  <div class="grp" id="picGrp"><h2>Picture</h2>
+    <div class="seg" id="pattern"></div>
+    <div class="row hide" id="dotRow"><span>Dot size</span><input type="range" id="dot" min="10" max="100" step="5" value="70"><output id="dotO"></output></div>
+    <input class="txt hide" id="word" value="LOVE" maxlength="12" aria-label="Text">
+    <div class="row hide" id="textRow"><span>Text size</span><input type="range" id="tsize" min="20" max="100" step="5" value="90"><output id="tsizeO"></output></div>
+    <label class="drop" id="drop" for="file">Drop or choose a picture</label>
+    <input type="file" id="file" accept="image/*" class="hide">
+    <label class="chk"><input type="checkbox" id="sil" checked> Hard edges</label>
+    <div class="row" id="thrRow"><span>Threshold</span><input type="range" id="thr" min="0.05" max="0.95" step="0.01" value="0.5"><output id="thrO"></output></div>
+    <div class="row"><span>Contrast</span><input type="range" id="gam" min="0.4" max="2.5" step="0.05" value="1"><output id="gamO"></output></div>
+    <label class="chk"><input type="checkbox" id="inv"> Invert</label>
+    <label class="chk"><input type="checkbox" id="contain"> Fit whole picture</label>
+    <div class="row"><span>Thinnest band</span><input type="range" id="wmin" min="0.5" max="1.4" step="0.05" value="0.7"><output id="wminO"></output></div>
+  </div>
+  <div class="grp"><h2>Twist</h2>
+    <div class="row"><span>Total</span><input type="range" id="twist" min="90" max="400" step="5" value="340"><output id="twistO"></output></div>
+    <div class="row" id="viewRow"><span>Picture angle</span><input type="range" id="view" min="-90" max="90" step="5" value="0"><output id="viewO"></output></div>
+  </div>
+</section>
+<section class="stagecol">
+<style>
+.stage{background:#000;border:1px solid var(--line);border-radius:0;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:0;overflow:hidden}
+@media(max-width:600px){.stage{grid-template-columns:minmax(0,1fr)}}
+.view{position:relative;aspect-ratio:1/1}
+.view canvas{position:absolute;inset:0;width:100%;height:100%}
+.cap{position:absolute;left:14px;top:10px;font-size:13px;color:var(--mute);pointer-events:none}
+.flag{position:absolute;right:14px;top:10px;font-size:13px;color:#000;background:var(--acc);border-radius:0;text-shadow:none;padding:2px 10px;opacity:0;transition:opacity .25s}
+.flag.on{opacity:1}
+.bar{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;padding:12px 2px}
+.stats{color:var(--mute);font-size:13px;font-variant-numeric:tabular-nums}
+.visits{margin-top:10px;font-size:12px}
+.prog{height:3px;background:var(--dim);border-radius:0;overflow:hidden;margin:2px 0 0}
+.prog i{display:block;height:100%;width:0;background:var(--acc);transition:width .15s}
+.dl{background:var(--acc);color:#000;border-color:var(--acc);font-weight:700;padding:11px 18px;text-shadow:none;box-shadow:var(--glow)}
+.dl::before{content:"[ "}.dl::after{content:" ]"}
+.tips{color:var(--mute);font-size:14px;max-width:80ch}
+.tips li{margin:4px 0}.tips ul{list-style:none;padding-left:1em}.tips li::before{content:"- "}.tips summary{cursor:pointer;color:var(--ink)}
+.visits:not(:empty)::before{content:"$ visitors: ";color:var(--mute)}
+</style>
+<div class="stage">
+  <div class="view"><canvas id="cFold"></canvas><span class="cap">Folded, spinning</span><span class="flag" id="flag">Lined up</span></div>
+  <div class="view"><canvas id="cFlat"></canvas><span class="cap">Flat print</span></div>
+</div>
+<div class="prog" aria-hidden="true"><i id="prog"></i></div>
+<div class="bar">
+  <button class="btn" id="spinBtn" aria-pressed="true">Pause spin</button>
+  <label class="chk"><input type="checkbox" id="showRod" checked> Rod</label>
+  <span style="flex:1"></span>
+  <button class="btn dl" id="dl">Download STL + rod (.zip)</button>
+</div>
+<div class="stats" id="stats">Loading ring layouts…</div>
+<details class="tips"><summary>Print tips</summary>
+  <ul>
+    <li>Flat, same settings as the original: rings 0.55 mm, spine 0.40 mm, tabs 0.44 mm.</li>
+    <li>The zip also holds a twisting rod that fits (print it flat, 2 mm thick), or use your original. The hook goes in the centre-tab hole, the eyelet at the hang-tab hole.</li>
+    <li>Slicer: arc fitting on, Arachne with 3 walls, seam aligned.</li>
+  </ul>
+</details>
+<div class="stats visits" id="visits"></div>
+</section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/fflate@0.8.2/umd/index.js"></script>
+<script src="clipper.js?v=1.10.0"></script>
+<script src="geom.js?v=1.10.0"></script>
+<script src="tabs.js?v=1.10.0"></script>
+<script src="rods.js?v=1.10.0"></script>
+<script>
+{
+const APP_VERSION = '1.10.0';   // also in the ?v= of the script tags above (checked by tests/build_layouts.js)
+const W = 2.2, RING_H = 0.55, KEEP = 3.5;
+const $ = id => document.getElementById(id);
+const S = {design:'circle', rod:'large',   // 'large' until the Size slider is moved: then 'custom'
+           mode:'plain', pattern:'hstripes', color:'#39ff6a', spinning:true, userImg:null};
+let ring = null, widths = null, pic = null, busy = 0, angle = 0;
+
+/* ---------- UI scaffolding ---------- */
+function seg(id, items, key, after){
+  const el = $(id);
+  el.innerHTML = items.map(([v,l]) => `<button type="button" data-v="${v}" aria-pressed="${S[key]===v}">${l}</button>`).join('');
+  el.onclick = e => { const b = e.target.closest('button'); if(!b) return;
+    S[key] = b.dataset.v; for(const x of el.children) x.setAttribute('aria-pressed', x===b); after(); };
+}
+{ // shape picker with outline icons
+  const el = $('design');
+  el.innerHTML = Object.entries(Geom.SHAPES).map(([k, v]) => { const p = Geom.outline(k, 88);
+    const path = (sc, deg) => { const a = deg*Math.PI/180, c = Math.cos(a), n = Math.sin(a);
+      return 'M' + p.filter((_, i) => i % Math.max(1, Math.floor(p.length/120)) === 0).map(([x, y]) => { const X = sc*(x*c - y*n), Y = sc*(x*n + y*c); return (X + 50).toFixed(1) + ' ' + (50 - Y).toFixed(1); }).join('L') + 'Z'; };
+    const d = v.spin ? [path(1, 0), path(0.64, 14), path(0.32, 28)].join(' ') : path(1, 0);
+    return `<button type="button" data-v="${k}" aria-pressed="${S.design===k}"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="${d}"/></svg>${v.label}</button>`; }).join('');
+  el.onclick = e => { const b = e.target.closest('button'); if(!b) return; S.design = b.dataset.v;
+    for(const x of el.children) x.setAttribute('aria-pressed', x===b); loadDesignSoon(0); };
+}
+seg('mode', [['plain','Plain'],['picture','Picture'],['fold','Fold picture']], 'mode', () => { syncUI(); recompute(); });
+seg('pattern', [['hstripes','3 stripes ═'],['vstripes','3 stripes ║'],['dots','Dots'],['text','Text'],['own','My picture']], 'pattern', () => { syncUI(); makePicture(); });
+const NOTES = {plain:'', picture:'', fold:'Lines up only when twisted.'};
+function syncUI(){
+  $('modeNote').textContent = NOTES[S.mode];
+  $('picGrp').classList.toggle('hide', S.mode==='plain');
+  $('viewRow').classList.toggle('hide', S.mode!=='fold');
+  $('word').classList.toggle('hide', S.pattern!=='text');
+  $('textRow').classList.toggle('hide', S.pattern!=='text');
+  $('dotRow').classList.toggle('hide', S.pattern!=='dots');
+  $('thrRow').classList.toggle('hide', !$('sil').checked);
+}
+const fmt = {size:v=>v+' mm', dot:v=>v+'%', tsize:v=>v+'%', blend:v=>v+'%', spin:v=>v+'°', thr:v=>(+v).toFixed(2), gam:v=>(+v).toFixed(2), wmin:v=>(+v).toFixed(2)+' mm', twist:v=>v+'°', view:v=>v+'°'};
+for(const k in fmt){ const i=$(k), o=$(k+'O'); const f=()=>o.textContent=fmt[k](i.value); f();
+  i.addEventListener('input', () => { f(); if(k==='size'){ S.rod = 'custom'; loadDesignSoon(400); } else if(k==='blend'||k==='spin') loadDesignSoon(250); else if(k==='twist'||k==='view'){ if(S.mode==='fold') recomputeSoon(); } else if(k==='wmin') recomputeSoon(); else makePictureSoon(); }); }
+for(const k of ['sil','inv','contain']) $(k).addEventListener('change', () => { syncUI(); makePicture(); });
+$('word').addEventListener('input', makePictureSoon);
+$('spinBtn').onclick = () => { S.spinning = !S.spinning; $('spinBtn').setAttribute('aria-pressed', S.spinning); $('spinBtn').textContent = S.spinning ? 'Pause spin' : 'Spin'; };
+const drop = $('drop'), file = $('file');
+file.onchange = () => file.files[0] && useFile(file.files[0]);
+drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('on'); });
+drop.addEventListener('dragleave', () => drop.classList.remove('on'));
+drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('on'); const f = e.dataTransfer.files[0]; f && useFile(f); });
+function useFile(f){
+  const img = new Image(); img.onload = () => { S.userImg = img; S.pattern = 'own';
+    for(const x of $('pattern').children) x.setAttribute('aria-pressed', x.dataset.v==='own'); drop.textContent = f.name; syncUI(); makePicture(); };
+  img.src = URL.createObjectURL(f);
+}
+let tP, tR, tD;
+function loadDesignSoon(ms){ clearTimeout(tD); $('stats').textContent = 'Building…'; tD = setTimeout(loadDesign, ms); }
+function makePictureSoon(){ clearTimeout(tP); tP = setTimeout(makePicture, 120); }
+function recomputeSoon(){ clearTimeout(tR); tR = setTimeout(recompute, 150); }
+
+/* ---------- design data ---------- */
+function b64(s, T){ const b = atob(s), u = new Uint8Array(b.length); for(let i=0;i<b.length;i++) u[i]=b.charCodeAt(i); return new T(u.buffer); }
+const HANG = b64(TABS.hang.tri, Float32Array), CENTRE = b64(TABS.centre.tri, Float32Array);
+function boxTris(x0, y0, x1, y1, h){ const v = [[x0,y0,0],[x1,y0,0],[x1,y1,0],[x0,y1,0],[x0,y0,h],[x1,y0,h],[x1,y1,h],[x0,y1,h]];
+  const f = [[0,2,1],[0,3,2],[4,5,6],[4,6,7],[0,1,5],[0,5,4],[1,2,6],[1,6,5],[2,3,7],[2,7,6],[3,0,4],[3,4,7]];
+  return f.flatMap(t => t.flatMap(i => v[i])); }
+let worker = null, reqId = 0;
+// If the worker fails, build on the page instead (slower, but never stuck on "Loading").
+let workerBusy = false;
+function makeWorker(){
+  try { worker = new Worker('geomworker.js?v=' + APP_VERSION); } catch(e){ worker = null; return; }
+  workerBusy = false;
+  worker.onmessage = e => { workerBusy = false; if(e.data.id !== reqId) return;
+    if(e.data.r) useLayout(e.data.r); else if(e.data.error){ worker = null; loadDesign(); } };
+  worker.onerror = () => { worker = null; loadDesign(); };
+}
+makeWorker();
+/* Ready-made layouts (tools/prebuild_layouts.js): every shape for both rods at the default centre blend (40 %)
+   and ring rotation (5), so a shape shows at once. Other slider values are calculated, which takes a few seconds. */
+const READY = new Map();
+function unpackRing(r){ if(r.p) return r.p.map(([x, y]) => [x / 1000, y / 1000]);
+  const b = atob(r.d), u = new Uint8Array(b.length); for(let i=0;i<b.length;i++) u[i] = b.charCodeAt(i);
+  const d = new Int16Array(u.buffer); let x = r.s[0], y = r.s[1]; const out = [[x / 1000, y / 1000]];
+  for(let i=0;i<d.length;i+=2){ x += d[i]; y += d[i+1]; out.push([x / 1000, y / 1000]); } return out; }
+function readyLayout(name){
+  if(!READY.has(name)) READY.set(name, fetch('layouts/' + name + '.json?v=' + APP_VERSION).then(r => { if(!r.ok) throw r.status; return r.json(); })
+    .then(j => ({...j, rings: j.rings.map(unpackRing)})).catch(() => { READY.delete(name); return null; }));
+  return READY.get(name);
+}
+function loadDesign(){
+  const blend = +$('blend').value/100, spin = +$('spin').value, sh = Geom.SHAPES[S.design];
+  $('spinRow').classList.toggle('hide', !sh.spin);
+  $('blendRow').classList.toggle('hide', !!(sh.spin || sh.copiesOnly));
+  $('blendLbl').textContent = sh.blendLabel || 'Centre blend';
+  const id = ++reqId;
+  const isDefault = S.rod !== 'custom' && (sh.spin || sh.copiesOnly || Math.abs(blend - 0.4) < 1e-9) && (!sh.spin || spin === 5);
+  if(isDefault){
+    readyLayout(S.design + '_' + S.rod).then(g => { if(id !== reqId) return; if(g) useLayout(g); else build(id, blend, spin); });
+    return;
+  }
+  build(id, blend, spin);
+}
+function build(id, blend, spin){
+  $('stats').textContent = 'Building this shape… (a few seconds)';
+  if(worker && workerBusy){ worker.terminate(); makeWorker(); }   // drop a calculation nobody waits for any more
+  if(worker){ workerBusy = true; worker.postMessage({id, shape: S.design, rod: S.rod, size: +$('size').value, blend, spin}); return; }
+  setTimeout(() => { if(id === reqId) useLayout(S.rod === 'custom' ? Geom.buildForSize(S.design, +$('size').value, TABS.centre.ext, blend, spin)
+                                                       : Geom.buildForRod(S.design, S.rod, TABS.centre.ext, blend, spin)); }, 30);
+}
+function useLayout(g){
+  const rings = g.rings.map(pts => {
+    const n = pts.length, x = new Float32Array(n), y = new Float32Array(n), nx = new Float32Array(n), ny = new Float32Array(n);
+    for(let i=0;i<n;i++){ x[i]=pts[i][0]; y[i]=pts[i][1]; }
+    for(let i=0;i<n;i++){ const a=(i+n-1)%n, b=(i+1)%n; let tx=x[b]-x[a], ty=y[b]-y[a]; const L=Math.hypot(tx,ty)||1; nx[i]=ty/L; ny[i]=-tx/L; }
+    const fixed = new Uint8Array(n); for(let i=0;i<n;i++) fixed[i] = Math.abs(x[i]) < KEEP;
+    return {x, y, nx, ny, n, fixed};
+  });
+  const [bx0, by0, bx1, by1] = g.bbox, top = g.top, bot = g.bot;
+  const lift = g.lift || 0;
+  const spine = [[-1.34, g.coreTop-1.1-0.19, 1.34, top-0.72+lift], [-1.34, bot+0.43, 1.34, g.coreBot+1.1+0.22]];
+  const centre = Float32Array.from(CENTRE); for(let k=1;k<centre.length;k+=3) centre[k] += g.tabDy;
+  const hang = Float32Array.from(HANG); for(let k=1;k<hang.length;k+=3) hang[k] += top + lift;
+  // hang tab raised more than a little: a flat plate at ring thickness (8 mm wide) joins it to the outer ring.
+  // Flat like everything else (no bump), and wide enough to stay stiffer than a spine section so the rings take the twist.
+  let stem = [];
+  if (lift > 0.3) {   // as wide as possible (up to 8 mm) while staying 0.9 mm clear of the second ring
+    const y0 = top - 1.0, y1 = top + lift - 0.8, r1 = g.rings[1] || [];
+    const clear = hw => r1.every(([x, y]) => { const dx = Math.max(0, Math.abs(x) - hw), dy = Math.max(0, y0 - y, y - y1); return Math.hypot(dx, dy) >= W / 2 + 0.9; });
+    let hw = 4; while (hw > 1.34 && !clear(hw)) hw -= 0.1;
+    stem = [[-hw, y0, hw, y1]];
+  }
+  const fixed = Float32Array.from([...hang, ...centre, ...spine.flatMap(b => boxTris(b[0], b[1], b[2], b[3], 0.40)), ...stem.flatMap(b => boxTris(b[0], b[1], b[2], b[3], RING_H))]);
+  const sh = l => l.map(([x,y]) => [x, y+top+lift]);
+  const sc = l => l.map(([x,y]) => [x, y+g.tabDy]);
+  const tabs = [{ext: sh(TABS.hang.ext), holes: TABS.hang.holes.map(sh)}, {ext: sc(TABS.centre.ext), holes: TABS.centre.holes.map(sc)}];
+  const ext = Math.max(Math.abs(bx0), Math.abs(bx1), Math.abs(by0), Math.abs(by1), top+6);
+  // twisting rod: hook in the centre-tab hole, eyelet at the hang-tab hole (top). Hole centres: 4.357 / 2.562 above ring top.
+  const centreHole = 4.357 + g.tabDy, hangHole = top + lift + 2.562, holeSpan = hangHole - centreHole;
+  const rod = rodFor(holeSpan), rodBase = centreHole - rod.hook;   // our rod, made for this hole spacing; hook in the centre-tab hole
+  if(S.rod !== 'custom' && g.H){ $('size').value = Math.round(g.H); $('sizeO').textContent = Math.round(g.H) + ' mm'; }
+  ring = {stem, rod, rodBase, holeSpan, lift, H: g.H, rings, tabs, spine, fixed, ext, cx:(bx0+bx1)/2, cy:(by0+by1+ (top+6.5 - by1))/2, span: Math.max(bx1-bx0, by1-by0), bbox:g.bbox, top: top + lift, nDesign:g.nDesign};
+  const few = g.nDesign < 5;
+  $('sizeNote').innerHTML = few ? '<span class="warn">Few rings with this shape</span>' : '';
+  recompute();
+}
+/* ---------- picture ---------- */
+const PX = 512;
+function makePicture(){
+  const c = document.createElement('canvas'); c.width = c.height = PX; const g = c.getContext('2d');
+  g.fillStyle = '#000'; g.fillRect(0,0,PX,PX); g.fillStyle = '#fff';
+  let w = PX, h = PX;
+  const p = S.pattern;
+  if(p==='hstripes'){ for(let k=0;k<3;k++) g.fillRect(0, (k + 0.25) * PX/3, PX, PX/6); }      // 3 horizontal stripes
+  else if(p==='vstripes'){ for(let k=0;k<3;k++) g.fillRect((k + 0.25) * PX/3, 0, PX/6, PX); } // 3 vertical stripes
+  else if(p==='dots'){ const r = 64 * (+$('dot').value) / 100; for(let i=0;i<4;i++) for(let j=0;j<4;j++){ g.beginPath(); g.arc(64+i*128, 64+j*128, r, 0, 7); g.fill(); } }
+  else if(p==='text'){ const t = ($('word').value || ' ').toUpperCase(); let fs = 300;
+    g.font = `800 ${fs}px "Arial Black", Arial, sans-serif`; const m = g.measureText(t).width; fs = Math.min(300, fs*PX*0.92/Math.max(m,1)) * (+$('tsize').value) / 100;
+    g.font = `800 ${fs}px "Arial Black", Arial, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, PX/2, PX/2+fs*0.05); }
+  else if(p==='own' && S.userImg){ const im = S.userImg, k = PX/Math.max(im.width, im.height);
+    w = Math.max(8, Math.round(im.width*k)); h = Math.max(8, Math.round(im.height*k)); c.width = w; c.height = h; g.drawImage(im, 0, 0, w, h); }
+  const id = g.getImageData(0,0,w,h).data, a = new Float32Array(w*h);
+  for(let i=0;i<w*h;i++) a[i] = (0.299*id[4*i]+0.587*id[4*i+1]+0.114*id[4*i+2])/255;
+  const srt = Float32Array.from(a).sort(), lo = srt[Math.floor(0.01*(a.length-1))], hi = srt[Math.floor(0.995*(a.length-1))];
+  const gam = +$('gam').value, inv = $('inv').checked, sil = $('sil').checked, thr = +$('thr').value;
+  for(let i=0;i<a.length;i++){ let v = Math.min(1, Math.max(0, (a[i]-lo)/Math.max(hi-lo,1e-6)));
+    if(inv) v = 1-v; v = Math.pow(v, gam); if(sil) v = Math.min(1, Math.max(0, (v-thr)/0.08+0.5)); a[i] = v; }
+  pic = {a, w, h, contain: $('contain').checked};
+  recompute();
+}
+function sample(x, y){
+  x -= ring.cx; y -= (ring.bbox[1]+ring.bbox[3])/2;
+  const span = ring.span, s = pic.contain ? Math.max(pic.w, pic.h)/span : Math.min(pic.w, pic.h)/span;
+  let px = pic.w/2 + x*s - 0.5, py = pic.h/2 - y*s - 0.5;
+  if(pic.contain && (px < -0.5 || py < -0.5 || px > pic.w-0.5 || py > pic.h-0.5)) return 0;
+  px = Math.min(pic.w-1, Math.max(0, px)); py = Math.min(pic.h-1, Math.max(0, py));
+  const x0 = px|0, y0 = py|0, x1 = Math.min(x0+1, pic.w-1), y1 = Math.min(y0+1, pic.h-1), fx = px-x0, fy = py-y0, A = pic.a, w = pic.w;
+  return A[y0*w+x0]*(1-fx)*(1-fy) + A[y0*w+x1]*fx*(1-fy) + A[y1*w+x0]*(1-fx)*fy + A[y1*w+x1]*fx*fy;
+}
+
+/* ---------- widths: plain / picture / fold ---------- */
+const phiOf = (i, n) => (+$('view').value + (+$('twist').value)*i/(n-1)) * Math.PI/180;
+let job = 0;
+async function recompute(){
+  if(!ring || !pic) return;
+  const my = ++job, wmin = +$('wmin').value, rs = ring.rings, N = rs.length;
+  const ws = rs.map((r, i) => { const w = new Float32Array(r.n);
+    const last = i === N-1, c = S.mode==='fold' ? Math.cos(phiOf(i, N)) : 1;
+    for(let k=0;k<r.n;k++) w[k] = (S.mode==='plain' || last || r.fixed[k]) ? W : wmin + (W-wmin)*sample(r.x[k]*c, r.y[k]);
+    return w; });
+  widths = ws; setProg(S.mode==='fold' ? 0.05 : 0); stats();
+  if(S.mode==='fold') await optimise(ws, wmin, my);
+  if(my === job){ setProg(0); drawFlat(); stats(); }
+}
+function setProg(f){ $('prog').style.width = (f*100).toFixed(1)+'%'; }
+
+/* The fold optimiser: simulate the folded front view and adjust every band so the
+   overlapping rings together reproduce the picture, seen from a normal distance. */
+const RES = 0.4, BLUR = 4.0;
+async function optimise(ws, wmin, my){
+  const R = ring.ext, rs = ring.rings, Nr = rs.length, M = Math.ceil(2*(R+6)/RES), bb = ring.bbox;
+  const cv = document.createElement('canvas'); cv.width = cv.height = M; const g = cv.getContext('2d', {willReadFrequently:true});
+  const cos = rs.map((_, i) => Math.cos(phiOf(i, Nr)));
+  const cover = wsx => { g.setTransform(1,0,0,1,0,0); g.fillStyle = '#000'; g.fillRect(0,0,M,M); g.fillStyle = '#fff';
+    g.setTransform(1/RES, 0, 0, -1/RES, (R+6)/RES, (R+6)/RES);
+    rs.forEach((r, i) => bandPath(g, r, wsx[i], cos[i]));
+    const d = g.getImageData(0,0,M,M).data, out = new Float32Array(M*M); for(let k=0;k<M*M;k++) out[k] = d[4*k]/255; return blur(out, M); };
+  const full = v => rs.map((r, i) => { const w = new Float32Array(r.n).fill(v); if(i===Nr-1) w.fill(W); for(let k=0;k<r.n;k++) if(r.fixed[k]) w[k]=W; return w; });
+  const lo = cover(full(wmin)), hi = cover(full(W));
+  const T = new Float32Array(M*M);
+  for(let j=0;j<M;j++) for(let i=0;i<M;i++){ const x = (i+0.5)*RES-R-6, y = R+6-(j+0.5)*RES; T[j*M+i] = (x > bb[0] && x < bb[2] && y > bb[1] && y < bb[3]) ? sample(x, y) : 0; }
+  const Tb = blur(T, M), tgt = new Float32Array(M*M);
+  for(let k=0;k<M*M;k++) tgt[k] = lo[k] + (hi[k]-lo[k])*Tb[k];
+  const IT = 30;
+  for(let it=0; it<IT; it++){
+    if(my !== job) return;
+    const C = cover(ws);
+    rs.forEach((r, i) => { if(i===Nr-1) return; const w = ws[i], c = cos[i];
+      for(let k=0;k<r.n;k++){ if(r.fixed[k]) continue;
+        const pi = Math.min(M-1, Math.max(0, ((r.x[k]*c + R+6)/RES)|0)), pj = Math.min(M-1, Math.max(0, ((R+6 - r.y[k])/RES)|0)), q = pj*M+pi;
+        if(hi[q] < 0.02) continue;
+        w[k] = Math.min(W, Math.max(wmin, w[k] - 6*(C[q]-tgt[q]))); } });
+    setProg(0.05 + 0.95*(it+1)/IT);
+    if(it % 3 === 2){ widths = ws; drawFlat(); }
+    await new Promise(r => setTimeout(r, 0));
+  }
+}
+function blur(a, M){ // three box passes ~ gaussian with sigma = BLUR mm
+  const sg = BLUR/RES, r = Math.max(1, Math.round((Math.sqrt(4*sg*sg+1)-1)/2)), d = 2*r+1;
+  const x = Float32Array.from(a), t = new Float32Array(M*M), cl = v => v < 0 ? 0 : v > M-1 ? M-1 : v;
+  for(let p=0;p<3;p++){
+    for(let j=0;j<M;j++){ const o=j*M; let s=0; for(let i=-r;i<=r;i++) s += x[o+cl(i)];
+      for(let i=0;i<M;i++){ t[o+i] = s/d; s += x[o+cl(i+r+1)] - x[o+cl(i-r)]; } }
+    for(let i=0;i<M;i++){ let s=0; for(let j=-r;j<=r;j++) s += t[cl(j)*M+i];
+      for(let j=0;j<M;j++){ x[j*M+i] = s/d; s += t[cl(j+r+1)*M+i] - t[cl(j-r)*M+i]; } }
+  }
+  return x;
+}
+function bandPath(g, r, w, c){
+  const n = r.n; g.beginPath();
+  for(let k=0;k<n;k++){ const h=w[k]/2, X=(r.x[k]+r.nx[k]*h)*c, Y=r.y[k]+r.ny[k]*h; k ? g.lineTo(X,Y) : g.moveTo(X,Y); } g.closePath();
+  for(let k=0;k<n;k++){ const h=w[k]/2, X=(r.x[k]-r.nx[k]*h)*c, Y=r.y[k]-r.ny[k]*h; k ? g.lineTo(X,Y) : g.moveTo(X,Y); } g.closePath();
+  g.fill('evenodd');
+}
+
+/* ---------- drawing ---------- */
+function fitCanvas(cv){ const r = cv.getBoundingClientRect(), d = Math.min(2, devicePixelRatio||1);
+  const w = Math.max(50, Math.round(r.width*d)), h = Math.max(50, Math.round(r.height*d)); if(cv.width!==w||cv.height!==h){ cv.width=w; cv.height=h; } return cv.getContext('2d'); }
+function frame(g, cv){ const b = ring.bbox, yt = Math.max(b[3], ring.top + 7), h = yt - b[1], span = Math.max(b[2]-b[0], h), s = Math.min(cv.width, cv.height)/(span+14);
+  g.setTransform(s,0,0,-s,cv.width/2 - s*(b[0]+b[2])/2, cv.height/2 + s*(b[1]+yt)/2); return s; }
+function drawFlat(){
+  if(!ring || !widths) return; const cv = $('cFlat'), g = fitCanvas(cv);
+  g.setTransform(1,0,0,1,0,0); g.fillStyle = '#000'; g.fillRect(0,0,cv.width,cv.height);
+  frame(g, cv); g.fillStyle = S.color;
+  ring.rings.forEach((r, i) => bandPath(g, r, widths[i], 1));
+  for(const b of [...ring.spine, ...ring.stem]) g.fillRect(b[0], b[1], b[2]-b[0], b[3]-b[1]);
+  for(const t of ring.tabs){ g.beginPath(); for(const loop of [t.ext, ...t.holes]){ loop.forEach(([x,y],k)=> k?g.lineTo(x,y):g.moveTo(x,y)); g.closePath(); } g.fill('evenodd'); }
+  if($('showRod').checked){ g.fillStyle = 'rgba(200,255,215,0.9)'; g.beginPath();
+    for(const loop of ring.rod.loops){ loop.forEach(([U,V],k)=>{ const X = V, Y = ring.rodBase + U; k ? g.lineTo(X,Y) : g.moveTo(X,Y); }); g.closePath(); } g.fill('evenodd'); }
+}
+function drawFold(){
+  if(ring && widths){
+    const cv = $('cFold'), g = fitCanvas(cv), rs = ring.rings, N = rs.length;
+    g.setTransform(1,0,0,1,0,0); g.filter = 'none'; g.fillStyle = '#000'; g.fillRect(0,0,cv.width,cv.height);
+    const s = frame(g, cv);
+    for(let i=0;i<N;i++){ const phi = phiOf(i, N) + angle, c = Math.cos(phi);
+      g.globalAlpha = 0.55 + 0.45*Math.abs(c); g.fillStyle = S.color; bandPath(g, rs[i], widths[i], c); }
+    g.globalAlpha = 1; g.fillStyle = S.color;
+    for(const b of ring.spine) g.fillRect(b[0], b[1], b[2]-b[0], b[3]-b[1]);
+    g.filter = 'none';
+    const a = ((angle % (2*Math.PI)) + 2*Math.PI) % (2*Math.PI);
+    $('flag').classList.toggle('on', S.mode==='fold' && (Math.min(a, 2*Math.PI-a) < 0.12 || Math.abs(a-Math.PI) < 0.12));
+  }
+  if(S.spinning) angle += 0.006;
+  requestAnimationFrame(drawFold);
+}
+function stats(){
+  if(!ring || !widths) return; let tri = ring.fixed.length/9; let mn = 9;
+  ring.rings.forEach((r, i) => { tri += 8*r.n; for(const w of widths[i]) mn = Math.min(mn, w); });
+  const b = ring.bbox;
+  $('stats').textContent = `${Geom.SHAPES[S.design].label} · ${ring.rings.length} rings · ${(b[2]-b[0]).toFixed(0)} × ${(Math.max(b[3], ring.top+5.8)-b[1]).toFixed(0)} mm · rod ${ring.holeSpan.toFixed(1)} mm`;
+}
+
+/* ---------- STL export ---------- */
+/* Export optimiser: keep only the points needed to hold BOTH band edges within TOL of the full-detail edges.
+   Long straight or gently curved stretches become a few long segments -> smaller file, faster slicing,
+   and smoother, faster printer motion (fewer tiny moves for the firmware to plan). */
+const TOL = 0.01;
+function keepPoints(O, I){
+  const n = O.length, keep = new Uint8Array(n);
+  const segD = (p, a, b) => { const dx=b[0]-a[0], dy=b[1]-a[1], l2=dx*dx+dy*dy||1e-12, t=Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/l2)); return Math.hypot(a[0]+t*dx-p[0], a[1]+t*dy-p[1]); };
+  let far = 0, fd = -1; for(let k=1;k<n;k++){ const d = Math.hypot(O[k][0]-O[0][0], O[k][1]-O[0][1]); if(d > fd){ fd = d; far = k; } }
+  keep[0] = keep[far] = 1;
+  const stack = [[0, far], [far, n]];
+  while(stack.length){ const [a, b] = stack.pop(); if(b - a < 2) continue;
+    const B = b % n; let worst = -1, wi = -1;
+    for(let k=a+1;k<b;k++){ const d = Math.max(segD(O[k], O[a], O[B]), segD(I[k], I[a], I[B])); if(d > worst){ worst = d; wi = k; } }
+    if(worst > TOL){ keep[wi] = 1; stack.push([a, wi], [wi, b]); } }
+  const idx = []; for(let k=0;k<n;k++) if(keep[k]) idx.push(k); return idx;
+}
+function trisSTL(F, head){ const n = F.length/9, buf = new ArrayBuffer(84 + 50*n), dv = new DataView(buf); let o = 84;
+  for(let i=0;i<head.length;i++) dv.setUint8(i, head.charCodeAt(i)); dv.setUint32(80, n, true);
+  for(let k=0;k<F.length;k+=9){ const ax=F[k],ay=F[k+1],az=F[k+2],bx=F[k+3],by=F[k+4],bz=F[k+5],cx=F[k+6],cy=F[k+7],cz=F[k+8];
+    const ux=bx-ax,uy=by-ay,uz=bz-az,vx=cx-ax,vy=cy-ay,vz=cz-az; let nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx; const L=Math.hypot(nx,ny,nz)||1;
+    for(const q of [nx/L,ny/L,nz/L,ax,ay,az,bx,by,bz,cx,cy,cz]){ dv.setFloat32(o, q, true); o += 4; } o += 2; }
+  return new Uint8Array(buf); }
+function buildSTL(optimise = true){
+  const rs = ring.rings, edges = rs.map((r, i) => { const w = widths[i], O = [], I = [];
+    for(let k=0;k<r.n;k++){ const h=w[k]/2; O.push([r.x[k]+r.nx[k]*h, r.y[k]+r.ny[k]*h]); I.push([r.x[k]-r.nx[k]*h, r.y[k]-r.ny[k]*h]); }
+    if(!optimise) return [O, I];
+    const idx = keepPoints(O, I); return [idx.map(k => O[k]), idx.map(k => I[k])]; });
+  let ntri = ring.fixed.length/9; for(const [O] of edges) ntri += 8*O.length;
+  const buf = new ArrayBuffer(84 + 50*ntri), dv = new DataView(buf); let o = 84;
+  const head = 'Spiral ornament ' + S.design + ' ' + Math.round(ring.H) + ' mm ' + S.mode; for(let i=0;i<head.length;i++) dv.setUint8(i, head.charCodeAt(i));
+  dv.setUint32(80, ntri, true);
+  const tri = (a, b, c) => { const ux=b[0]-a[0], uy=b[1]-a[1], uz=b[2]-a[2], vx=c[0]-a[0], vy=c[1]-a[1], vz=c[2]-a[2];
+    let nx=uy*vz-uz*vy, ny=uz*vx-ux*vz, nz=ux*vy-uy*vx; const L=Math.hypot(nx,ny,nz)||1;
+    for(const v of [[nx/L,ny/L,nz/L], a, b, c]) for(const q of v){ dv.setFloat32(o, q, true); o += 4; } o += 2; };
+  edges.forEach(([O, I]) => { const n = O.length;
+    for(let k=0;k<n;k++){ const m=(k+1)%n, o0=O[k], o1=O[m], i0=I[k], i1=I[m], H=RING_H;
+      tri([o0[0],o0[1],H],[o1[0],o1[1],H],[i1[0],i1[1],H]); tri([o0[0],o0[1],H],[i1[0],i1[1],H],[i0[0],i0[1],H]);
+      tri([o0[0],o0[1],0],[i1[0],i1[1],0],[o1[0],o1[1],0]); tri([o0[0],o0[1],0],[i0[0],i0[1],0],[i1[0],i1[1],0]);
+      tri([o0[0],o0[1],0],[o1[0],o1[1],0],[o1[0],o1[1],H]); tri([o0[0],o0[1],0],[o1[0],o1[1],H],[o0[0],o0[1],H]);
+      tri([i1[0],i1[1],0],[i0[0],i0[1],0],[i0[0],i0[1],H]); tri([i1[0],i1[1],0],[i0[0],i0[1],H],[i1[0],i1[1],H]); } });
+  const F = ring.fixed; for(let k=0;k<F.length;k+=9) tri([F[k],F[k+1],F[k+2]],[F[k+3],F[k+4],F[k+5]],[F[k+6],F[k+7],F[k+8]]);
+  return new Uint8Array(buf);
+}
+async function saveZip(name, files){
+  const zip = fflate.zipSync(files, {level: 6});
+  const blob = new Blob([zip], {type:'application/zip'});
+  try {
+    const dl = window.claude && await window.claude.use('downloads');
+    if(dl){ await dl.save({filename: name+'.zip', data: blob}); return; }
+  } catch(e){ if(e && e.code==='declined') return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name+'.zip'; a.click();
+}
+// one zip: the ornament and our twisting rod that fits it (tools/make_rods.py: print flat, 2 mm thick;
+// hook in the centre-tab hole, peg in the hang-tab hole)
+$('dl').onclick = () => { if(!ring || !widths) return;
+  const size = `${Math.round(ring.H)}mm`, span = ring.holeSpan.toFixed(1);
+  const name = `spiral_${S.design}_${size}_${S.mode}`;
+  saveZip(name, {[name + '.stl']: buildSTL(),
+    [`twisting_rod_${span}mm.stl`]: trisSTL(ring.rod.tri, `Spiral ornament maker twisting rod, holes ${span} mm apart`)}); };
+window.__spiral = {buildSTL, get ring(){return ring}, get widths(){return widths}, S, recompute};
+
+/* ---------- start ---------- */
+$('ver').textContent = 'v' + APP_VERSION;
+/* Visitor counter (countapi.mileshilliard.com: free, no account; the count is public).
+   Each browser is counted once; after that it only reads the number. If the service is down, the line stays empty. */
+(function visitors(){
+  const API = 'https://countapi.mileshilliard.com/api/v1/', KEY = 'pdaa-spiral-ornament-maker-visitors';
+  let seen = false; try { seen = localStorage.getItem('spiralVisitor') === '1'; } catch(e){}
+  const action = seen ? 'get' : 'hit';
+  fetch(API + action + '/' + KEY).then(r => r.ok ? r.json() : null).then(j => {
+    const n = j && parseInt(j.value, 10); if(!(n > 0)) return;
+    if(!seen){ try { localStorage.setItem('spiralVisitor', '1'); } catch(e){} }
+    $('visits').textContent = n.toLocaleString('en-US');
+  }).catch(() => {});
+})();
+syncUI();
+new ResizeObserver(() => drawFlat()).observe($('cFlat'));
+$('showRod').addEventListener('change', drawFlat);
+requestAnimationFrame(drawFold);
+if(typeof Geom === 'undefined' || typeof TABS === 'undefined') $('stats').textContent = 'Could not load the ring generator. Reload the page to try again.';
+else { loadDesign(); makePicture(); }
+}
+</script>
+</body>
+</html>
