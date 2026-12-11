@@ -40,8 +40,6 @@ const SHAPES = {
               half.push([0, 0.6]);
               const full = [...half, ...half.slice(0, -1).reverse().map(([x, y]) => [-x, y])];
               return {union: [full, [[-0.03, -0.1], [0.03, -0.1], [0.035, -0.4], [-0.035, -0.4]]]}; }},
-  phi:     {label: 'Phi Φ',    pts: () => ({union: [polar(() => 1).map(([x, y]) => [x * 0.43, y * 0.31]),
-              [[-0.075, -0.5], [0.075, -0.5], [0.075, 0.5], [-0.075, 0.5]]]})},                 // the stroke, along the spine
   golden:  {label: 'Golden ratio', copiesOnly: true, pts: () => {   // portrait golden rectangle, width : height = 1 : 1.618, rounded corners
               const PHI = (1 + Math.sqrt(5)) / 2, hw = 0.5 / PHI, hh = 0.5, rc = 0.035, out = [];
               for (const [cx, cy, a0] of [[hw - rc, hh - rc, 0], [-hw + rc, hh - rc, 90], [-hw + rc, -hh + rc, 180], [hw - rc, -hh + rc, 270]])
@@ -52,7 +50,7 @@ const SHAPES = {
               for (const [cx, cy, a0] of [[hw - rc, hw - rc, 0], [-hw + rc, hw - rc, 90], [-hw + rc, -hw + rc, 180], [hw - rc, -hw + rc, 270]])
                 for (let k = 0; k <= 12; k++) { const a = (a0 + k * 7.5) * Math.PI / 180; out.push([cx + rc * Math.cos(a), cy + rc * Math.sin(a)]); }
               return out; }},
-  eye:     {label: 'Eye', eye: true, blendLabel: 'Iris size', pts: () => {   // almond outline, round pupil: the inner rings become circles
+  eye:     {label: 'Eye', eye: true, pts: () => {   // almond outline, round pupil: the inner rings become circles
               const hw = 0.5, hh = 0.27, Rc = (hw * hw + hh * hh) / (2 * hh), out = [];
               for (let i = 0; i <= 180; i++) { const x = hw - 2 * hw * i / 180; out.push([x, hh - Rc + Math.sqrt(Rc * Rc - x * x)]); }   // upper lid
               for (let i = 1; i < 180; i++) { const x = -hw + 2 * hw * i / 180; out.push([x, -(hh - Rc + Math.sqrt(Rc * Rc - x * x))]); }   // lower lid
@@ -76,7 +74,7 @@ const SHAPES = {
               const knob = polar(() => 0.045).map(([x, y]) => [x, y + 0.48]);
               return {union: [mirror(h), clapper, knob]}; }},
   egg:     {label: 'Egg',     pts: () => Array.from({length: N}, (_, i) => { const t = i / N * TAU; return [0.72 * Math.sin(t) * (1 - 0.12 * Math.cos(t)), Math.cos(t)]; })},
-  diamond: {label: 'Diamond', pts: () => [[0, 0.5], [0.34, 0], [0, -0.5], [-0.34, 0]]},
+  triangle:{label: 'Triangle', pts: () => [[0, 0.5], [0.5774, -0.5], [-0.5774, -0.5]]},   // equilateral, point up
   hex:     {label: 'Hexagon', pts: () => ngon(6, Math.PI / 2)},
   octagon: {label: 'Octagon', pts: () => ngon(8, Math.PI / 8)},
   lens:    {label: 'Lens',    pts: () => { const h = []; for (let i = 0; i <= 200; i++) { const s = i / 200, y = 0.5 - s; const Rc = (0.25 + 0.4 * 0.4) / 0.8, c = Rc - 0.4; h.push([Math.max(0, Math.sqrt(Math.max(0, Rc * Rc - y * y)) - c), y]); } return mirror(h); }},
@@ -371,9 +369,10 @@ function buildEye(shape, H, tabPoly, blend, step) {
 }
 /* ---------- main: rings for a shape of size H (mm, largest dimension) ---------- */
 // tabPoly: the centre tab outline (thread hole tab) in original coordinates, top edge ~ y 7.98
-function buildRings(shape, H, tabPoly, blend = 0.4, step = 0.7, spin = 5) {
+const EYE_IRIS = 0.4;   // iris size of the eye (its rings blend from the almond to the round pupil)
+function buildRings(shape, H, tabPoly, blend = 0, step = 0.7, spin = 5) {
   if (SHAPES[shape].spin) { const r = buildSpin(shape, H, tabPoly, spin, step); if (r) return r; }
-  if (SHAPES[shape].eye) { const r = buildEye(shape, H, tabPoly, blend, step); if (r) return r; }
+  if (SHAPES[shape].eye) { const r = buildEye(shape, H, tabPoly, EYE_IRIS, step); if (r) return r; }
   const O = outline(shape, H), P = fromCL(O[0]);
   // hub: point on the spine with the largest clearance (most rings fit around it)
   const ys = P.map(p => p[1]); let best = [-1, 0];
@@ -383,10 +382,10 @@ function buildRings(shape, H, tabPoly, blend = 0.4, step = 0.7, spin = 5) {
     if (near.length) { const mid = (near[0] + near[near.length - 1]) / 2; if (inside(0, mid, P) && segDist(0, mid, P) >= best[0] - 0.3) best = [segDist(0, mid, P), mid]; } }
   const hubY = best[1], Ph = P.map(([x, y]) => [x, y - hubY]), shifted = [toCL(Ph)];
 
-  const fd = buildField(Ph, best[0], SHAPES[shape].copiesOnly ? 99 : blend, !!SHAPES[shape].roundCentre);   // copiesOnly: every ring a scaled copy
+  let fdCache = null; const getFd = () => fdCache || (fdCache = buildField(Ph, best[0], SHAPES[shape].copiesOnly ? 99 : blend, !!SHAPES[shape].roundCentre));   // copiesOnly: every ring a scaled copy
   const bbOf = p => { let a = 1e9, b = 1e9, cc = -1e9, d = -1e9; for (const [x, y] of p) { a = Math.min(a, x); b = Math.min(b, y); cc = Math.max(cc, x); d = Math.max(d, y); } return [a, b, cc, d]; };
   const raw = (c, bb) => {   // level line of the field around the hub
-    const loops = contourLoops(fd, c, bb).filter(l => inside(0, 0, l)); if (!loops.length) return null;
+    const loops = contourLoops(getFd(), c, bb).filter(l => inside(0, 0, l)); if (!loops.length) return null;
     return loops.reduce((p, q) => Math.abs(area(p)) < Math.abs(area(q)) ? p : q);
   };
   const ring = (c, bb) => { const l = raw(c, bb); return l ? fin(l) : null; };
@@ -402,7 +401,7 @@ function buildRings(shape, H, tabPoly, blend = 0.4, step = 0.7, spin = 5) {
     if (!stripOK(resample(p, 0.7)) || !stripOK(resample(p, 0.5))) return null;
     return p;
   };
-  const gradMax = (c0, c1) => { let g = 0; const {F, Gm} = fd; for (let k = 0; k < F.length; k++) if (F[k] >= c0 && F[k] <= c1 && Gm[k] > g) g = Gm[k]; return Math.min(Math.max(g, 0.3), 3); };
+  const gradMax = (c0, c1) => { let g = 0; const {F, Gm} = getFd(); for (let k = 0; k < F.length; k++) if (F[k] >= c0 && F[k] <= c1 && Gm[k] > g) g = Gm[k]; return Math.min(Math.max(g, 0.3), 3); };
   const SPINE_BOX = [toCL([[-1.6, -1e4], [1.6, -1e4], [1.6, 1e4], [-1.6, 1e4]])];
   const tabFits = (p, dy, last) => {   // tab inside the core, and (off the spine) clear of the next ring out
     if (!tabPoly) return true;
@@ -415,6 +414,41 @@ function buildRings(shape, H, tabPoly, blend = 0.4, step = 0.7, spin = 5) {
   };
   const clearOf = (a, b) => diffArea(offset([toCL(a)], W + CORE_GAP), [toCL(b)]) <= 0.01;  // band b lies outside band a with the gap
   const coreOK = (p, last) => { if (!p || segDist(0, 0, p) < CORE_CLEAR - 0.01) return null; const dy = placeTab(p, tabPoly); return dy !== null && tabFits(p, dy, last) ? dy : null; };
+
+  const finish = (rings, core, tabDy) => {
+    while (rings.length && !tabFits(core, tabDy, rings[rings.length - 1])) rings.pop();
+    rings.push(resample(core, Math.min(step, 0.5)));
+    const cc = axisCross(core), coreTop = Math.max(...cc), coreBot = Math.min(...cc);
+    const cr = rings.length > 1 ? axisCross(rings[0]) : cc;
+    const top = Math.max(...cr) + W / 2, bot = Math.min(...cr) - W / 2;
+    let xs = [], yy = []; for (const [x, y] of rings[0]) { xs.push(x); yy.push(y); }
+    const bbox = [Math.min(...xs) - W / 2, Math.min(...yy) - W / 2, Math.max(...xs) + W / 2, Math.max(...yy) + W / 2];
+    return {rings, top, bot, bbox, hubY, nDesign: rings.length - 1, coreTop, coreBot, tabDy};
+  };
+
+  /* Packing by offsets (blend 0): every ring is the ring outside it moved in by exactly one pitch (band + gap),
+     then rounded only where a band would fold. Each ring follows its nearest neighbour, so the gap is the
+     minimum almost everywhere. The innermost ring that can hold the tab becomes the centre ring. */
+  const packByOffset = () => {
+    const S = [];
+    let d0 = W / 2 + 0.15, s0 = null;
+    for (let t = 0; t < 12 && !s0; t++, d0 += 0.3) { const C = hubPart(offset(shifted, -d0)); s0 = C && fin(fromCL(C)); }
+    if (!s0) return null;
+    S.push(s0);
+    for (let k = 0; k < 200; k++) {
+      const prevP = S[S.length - 1]; let q = null;
+      for (let t = 0; t < 12 && !q; t++) { const C = hubPart(offset([toCL(prevP)], -(PITCH + 0.06 + 0.1 * PITCH * t)));
+        const p = C && fin(fromCL(C)); if (p && clearOf(p, prevP)) q = p; }
+      if (!q || segDist(0, 0, q) < CORE_CLEAR - 0.01) break;
+      S.push(q);
+    }
+    for (let j = S.length - 1; j >= 1; j--) {         // innermost ring that holds the tab = centre ring
+      const dy = coreOK(S[j], S[j - 1]);
+      if (dy !== null) return {rings: S.slice(0, j).map(p => resample(p, step)), core: S[j], tabDy: dy};
+    }
+    return null;
+  };
+  if (blend === 0 && !SHAPES[shape].copiesOnly && !SHAPES[shape].roundCentre) { const r = packByOffset(); if (r && r.rings.length) return finish(r.rings, r.core, r.tabDy); }
 
   // smallest centre ring that leaves the hub space and holds the tab (largest level c that works)
   const Dh = best[0];
@@ -454,21 +488,14 @@ function buildRings(shape, H, tabPoly, blend = 0.4, step = 0.7, spin = 5) {
       const dy = (p && clearOf(p, last)) ? coreOK(p, last) : null;
       if (dy !== null) { hi = m; core = p; tabDy = dy; } else lo = m; }
   }
-  while (rings.length && !tabFits(core, tabDy, rings[rings.length - 1])) rings.pop();
-  rings.push(resample(core, Math.min(step, 0.5)));
-  const cc = axisCross(core), coreTop = Math.max(...cc), coreBot = Math.min(...cc);
-  const cr = rings.length > 1 ? axisCross(rings[0]) : cc;
-  const top = Math.max(...cr) + W / 2, bot = Math.min(...cr) - W / 2;
-  let xs = [], yy = []; for (const [x, y] of rings[0]) { xs.push(x); yy.push(y); }
-  const bbox = [Math.min(...xs) - W / 2, Math.min(...yy) - W / 2, Math.max(...xs) + W / 2, Math.max(...yy) + W / 2];
-  return {rings, top, bot, bbox, hubY, nDesign: rings.length - 1, coreTop, coreBot, tabDy};
+  return finish(rings, core, tabDy);
 }
 
 /* Size the design so the hole-to-hole distance (centre-tab hole -> hang-tab hole) fits one of the original
    twisting rods: largest size whose distance is <= the rod's, then the hang tab is lifted by what is left. */
 const ROD_SPAN = {large: 97.395, small: 75.181};
 function holeSpanOf(r) { return (r.top + 2.562) - (4.357 + r.tabDy); }
-function buildForRod(shape, rod, tabPoly, blend = 0.4, spin = 5) {
+function buildForRod(shape, rod, tabPoly, blend = 0, spin = 5) {
   const span = ROD_SPAN[rod] || rod, HMAX = 250, HMIN = 50;   // keep it on a normal print bed
   const key = [shape, span, blend, spin].join('|'); if (CACHE.has(key)) return CACHE.get(key);
   let best = null, H = 198 * span / ROD_SPAN.large;
@@ -489,7 +516,7 @@ function buildForRod(shape, rod, tabPoly, blend = 0.4, spin = 5) {
   return best;
 }
 /* Free size: build at height H and let the rod follow (web/rods.js makes a rod for any hole spacing). */
-function buildForSize(shape, H, tabPoly, blend = 0.4, spin = 5) {
+function buildForSize(shape, H, tabPoly, blend = 0, spin = 5) {
   const key = [shape, 'H' + H, blend, spin].join('|'); if (CACHE.has(key)) return CACHE.get(key);
   const r = buildRings(shape, H, tabPoly, blend, 0.7, spin);
   r.H = H; r.lift = 0; r.holeSpan = holeSpanOf(r); CACHE.set(key, r);

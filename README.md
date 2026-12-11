@@ -10,7 +10,7 @@ The rings print flat, joined by a thin spine. Twisted with the twisting rod (inc
 
 **Locally:** open `web/index.html` through any static web server (`npm run serve`, then http://localhost:8000).
 
-1. **Ring shape**: 23 shapes. Circle, heart, star, snowflake, maple leaf, Φ, golden ratio, golden spin, square spin, eye, drop, flower, ripple, tree, spade, bauble, plus, bell, egg, diamond, hexagon, octagon and lens.
+1. **Ring shape**: 22 shapes. Circle, heart, star, snowflake, maple leaf, golden ratio, golden spin, square spin, eye, drop, flower, ripple, tree, spade, bauble, plus, bell, egg, triangle, hexagon, octagon and lens.
 2. **Size**: 60-250 mm. The app starts at the large size (instant for every shape); other sizes take a few seconds to calculate. The twisting rod is made for the exact distance between the two mounting holes (hang tab ↔ centre tab) of the size you pick.
 3. **Mode**:
    - *Plain*: full-width bands.
@@ -22,7 +22,7 @@ Print it flat, with rings 0.55 mm, spine 0.40 mm and tabs 0.44 mm, as in the app
 
 ## How the geometry stays safe
 
-- **Nested bands**: every ring is a nested band with a gap of at least 0.85 mm (0.95 mm on most rings) to its neighbours. Rings are mirror-symmetric about the spine, so they cannot touch at any twist.
+- **Nested bands**: every ring is the ring outside it moved in by exactly one band width plus the gap, rounded only where a band would fold, so the gap is about 1.0 mm almost everywhere (never below 0.85 mm). Rings are mirror-symmetric about the spine, so they cannot touch at any twist.
 - **Spin shapes**: the spin shapes are not symmetric. Instead, every pair of rings that could twist half a turn relative to each other (with up to 400° of total twist) is checked against the other's mirror image.
 - **Centre ring**: the centre ring is a small copy of the shape, or a circle for the eye. It holds the centre tab, and the mounting hole is always fully open.
 - **Assembled twist**: 360° from the hang tab (top of the rod) to the centre tab (bottom of the rod). The app defaults to 340°, because the rod flexes a little.

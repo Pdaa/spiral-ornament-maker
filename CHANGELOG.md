@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.11.0 (2026-12-11)
+
+- Tighter rings: every ring is now an exact parallel copy of the ring outside it (one band width plus the gap
+  further in), rounded only where a band would fold. The gap is about 1.0 mm almost everywhere, with no wide
+  spots at points, notches or around the centre. Several shapes gain rings (spade 17, maple leaf 15, plus 16,
+  snowflake 14), and shapes calculate 3-8 times faster.
+- Removed the Centre blend slider (blend is always 0). The eye keeps its iris size.
+- Removed the Phi and Diamond shapes; added a Triangle.
+
 ## 1.10.0 (2026-12-10)
 
 First published version.

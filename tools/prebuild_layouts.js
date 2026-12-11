@@ -1,4 +1,4 @@
-// Builds every shape at the app's starting size (the one that fits the original large rod) and default settings (centre blend 40 %, ring rotation 5)
+// Builds every shape at the app's starting size (the one that fits the original large rod) and default settings (ring rotation 5 for the spin shapes)
 // and writes them to web/layouts/<shape>_<rod>.json, so the app can show a shape at once instead of
 // calculating it for 4-10 seconds. Ring points are stored in micrometres as base64 Int16 steps.
 //   node tools/prebuild_layouts.js            (all shapes)
@@ -29,7 +29,7 @@ for (const shape of Object.keys(G.SHAPES)) for (const rod of ['large']) {   // t
   const file = path.join(out, `${shape}_${rod}.json`);
   if (process.argv.includes('--missing') && fs.existsSync(file)) continue;
   const t = Date.now();
-  const g = G.buildForRod(shape, rod, TABS.centre.ext, 0.4, 5);
+  const g = G.buildForRod(shape, rod, TABS.centre.ext, 0, 5);
   const { rings, ...rest } = g;
   const json = JSON.stringify({ v: 1, ...rest, rings: rings.map(packRing) });
   fs.writeFileSync(file, json);

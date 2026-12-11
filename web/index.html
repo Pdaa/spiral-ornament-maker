@@ -67,8 +67,6 @@ input[type=range]{width:100%;accent-color:var(--acc)}
     <div class="shapes" id="design"></div>
     <div class="row" id="sizeRow" style="margin-top:12px"><span>Size</span><input type="range" id="size" min="60" max="250" step="1" value="198"><output id="sizeO"></output></div>
     <div class="row hide" id="spinRow"><span>Ring rotation</span><input type="range" id="spin" min="0" max="12" step="0.5" value="5"><output id="spinO"></output></div>
-    <div class="row" id="blendRow"><span id="blendLbl">Centre blend</span><input type="range" id="blend" min="0" max="100" step="5" value="40"><output id="blendO"></output></div>
-    <p class="note hide" id="blendNote"></p>
     <p class="note hide" id="spinNote"></p>
     <p class="note" id="sizeNote"></p>
   </div>
@@ -138,13 +136,13 @@ input[type=range]{width:100%;accent-color:var(--acc)}
 </section>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/fflate@0.8.2/umd/index.js"></script>
-<script src="clipper.js?v=1.10.0"></script>
-<script src="geom.js?v=1.10.0"></script>
-<script src="tabs.js?v=1.10.0"></script>
-<script src="rods.js?v=1.10.0"></script>
+<script src="clipper.js?v=1.11.0"></script>
+<script src="geom.js?v=1.11.0"></script>
+<script src="tabs.js?v=1.11.0"></script>
+<script src="rods.js?v=1.11.0"></script>
 <script>
 {
-const APP_VERSION = '1.10.0';   // also in the ?v= of the script tags above (checked by tests/build_layouts.js)
+const APP_VERSION = '1.11.0';   // also in the ?v= of the script tags above (checked by tests/build_layouts.js)
 const W = 2.2, RING_H = 0.55, KEEP = 3.5;
 const $ = id => document.getElementById(id);
 const S = {design:'circle', rod:'large',   // 'large' until the Size slider is moved: then 'custom'
@@ -180,9 +178,9 @@ function syncUI(){
   $('dotRow').classList.toggle('hide', S.pattern!=='dots');
   $('thrRow').classList.toggle('hide', !$('sil').checked);
 }
-const fmt = {size:v=>v+' mm', dot:v=>v+'%', tsize:v=>v+'%', blend:v=>v+'%', spin:v=>v+'°', thr:v=>(+v).toFixed(2), gam:v=>(+v).toFixed(2), wmin:v=>(+v).toFixed(2)+' mm', twist:v=>v+'°', view:v=>v+'°'};
+const fmt = {size:v=>v+' mm', dot:v=>v+'%', tsize:v=>v+'%', spin:v=>v+'°', thr:v=>(+v).toFixed(2), gam:v=>(+v).toFixed(2), wmin:v=>(+v).toFixed(2)+' mm', twist:v=>v+'°', view:v=>v+'°'};
 for(const k in fmt){ const i=$(k), o=$(k+'O'); const f=()=>o.textContent=fmt[k](i.value); f();
-  i.addEventListener('input', () => { f(); if(k==='size'){ S.rod = 'custom'; loadDesignSoon(400); } else if(k==='blend'||k==='spin') loadDesignSoon(250); else if(k==='twist'||k==='view'){ if(S.mode==='fold') recomputeSoon(); } else if(k==='wmin') recomputeSoon(); else makePictureSoon(); }); }
+  i.addEventListener('input', () => { f(); if(k==='size'){ S.rod = 'custom'; loadDesignSoon(400); } else if(k==='spin') loadDesignSoon(250); else if(k==='twist'||k==='view'){ if(S.mode==='fold') recomputeSoon(); } else if(k==='wmin') recomputeSoon(); else makePictureSoon(); }); }
 for(const k of ['sil','inv','contain']) $(k).addEventListener('change', () => { syncUI(); makePicture(); });
 $('word').addEventListener('input', makePictureSoon);
 $('spinBtn').onclick = () => { S.spinning = !S.spinning; $('spinBtn').setAttribute('aria-pressed', S.spinning); $('spinBtn').textContent = S.spinning ? 'Pause spin' : 'Spin'; };
@@ -218,8 +216,8 @@ function makeWorker(){
   worker.onerror = () => { worker = null; loadDesign(); };
 }
 makeWorker();
-/* Ready-made layouts (tools/prebuild_layouts.js): every shape for both rods at the default centre blend (40 %)
-   and ring rotation (5), so a shape shows at once. Other slider values are calculated, which takes a few seconds. */
+/* Ready-made layouts (tools/prebuild_layouts.js): every shape at the starting size (default ring rotation 5 for the
+   spin shapes), so a shape shows at once. Other sizes are calculated, which takes a moment. */
 const READY = new Map();
 function unpackRing(r){ if(r.p) return r.p.map(([x, y]) => [x / 1000, y / 1000]);
   const b = atob(r.d), u = new Uint8Array(b.length); for(let i=0;i<b.length;i++) u[i] = b.charCodeAt(i);
@@ -231,12 +229,10 @@ function readyLayout(name){
   return READY.get(name);
 }
 function loadDesign(){
-  const blend = +$('blend').value/100, spin = +$('spin').value, sh = Geom.SHAPES[S.design];
+  const blend = 0, spin = +$('spin').value, sh = Geom.SHAPES[S.design];   // rings packed by offsets (no centre blend)
   $('spinRow').classList.toggle('hide', !sh.spin);
-  $('blendRow').classList.toggle('hide', !!(sh.spin || sh.copiesOnly));
-  $('blendLbl').textContent = sh.blendLabel || 'Centre blend';
   const id = ++reqId;
-  const isDefault = S.rod !== 'custom' && (sh.spin || sh.copiesOnly || Math.abs(blend - 0.4) < 1e-9) && (!sh.spin || spin === 5);
+  const isDefault = S.rod !== 'custom' && (!sh.spin || spin === 5);
   if(isDefault){
     readyLayout(S.design + '_' + S.rod).then(g => { if(id !== reqId) return; if(g) useLayout(g); else build(id, blend, spin); });
     return;
