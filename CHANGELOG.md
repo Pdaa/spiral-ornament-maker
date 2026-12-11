@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.11.1 (2026-12-11)
+
+- Tree: no more long neck. With the new packing the tree's centre ring could run up through the narrow neck
+  into the tier above, which put the centre tab high and needed a 33 mm raised hanging tab. A centre ring that
+  narrows and widens again is now cut below the neck, so it stays compact around the centre (raise now 1 mm).
+
 ## 1.11.0 (2026-12-11)
 
 - Tighter rings: every ring is now an exact parallel copy of the ring outside it (one band width plus the gap

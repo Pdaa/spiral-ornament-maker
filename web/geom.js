@@ -97,6 +97,19 @@ function diffArea(a, b) {   // area of a minus b (mm^2)
   c.Execute(CL.ClipType.ctDifference, out, CL.PolyFillType.pftNonZero, CL.PolyFillType.pftNonZero);
   return out.reduce((s, p) => s + Math.abs(CL.Clipper.Area(p)), 0) / (SC * SC);
 }
+function clipBelow(p, yCut) {   // the part of polygon p below y = yCut, as one path
+  const c = new CL.Clipper(), out = new CL.Paths(), big = 1e4;
+  c.AddPaths([toCL(p)], CL.PolyType.ptSubject, true);
+  c.AddPaths([toCL([[-big, -big], [big, -big], [big, yCut], [-big, yCut]])], CL.PolyType.ptClip, true);
+  c.Execute(CL.ClipType.ctIntersection, out, CL.PolyFillType.pftNonZero, CL.PolyFillType.pftNonZero);
+  return out.length ? out.reduce((a, b) => Math.abs(CL.Clipper.Area(a)) > Math.abs(CL.Clipper.Area(b)) ? a : b) : null;
+}
+function halfWidthAt(p, y) {    // widest |x| where the polygon crosses height y
+  let m = 0;
+  for (let i = 0; i < p.length; i++) { const [x1, y1] = p[i], [x2, y2] = p[(i + 1) % p.length];
+    if ((y1 - y) * (y2 - y) <= 0 && y1 !== y2) m = Math.max(m, Math.abs(x1 + (x2 - x1) * (y - y1) / (y2 - y1))); }
+  return m;
+}
 function interArea(a, b) {
   const c = new CL.Clipper(), out = new CL.Paths();
   c.AddPaths(a, CL.PolyType.ptSubject, true); c.AddPaths(b, CL.PolyType.ptClip, true);
@@ -444,7 +457,28 @@ function buildRings(shape, H, tabPoly, blend = 0, step = 0.7, spin = 5) {
     }
     for (let j = S.length - 1; j >= 1; j--) {         // innermost ring that holds the tab = centre ring
       const dy = coreOK(S[j], S[j - 1]);
-      if (dy !== null) return {rings: S.slice(0, j).map(p => resample(p, step)), core: S[j], tabDy: dy};
+      if (dy === null) continue;
+      // A centre ring that runs up through a neck into the next part of the shape (the tiers of the tree) would put
+      // the tab far above the centre: cut it off at the neck so it stays compact around the centre.
+      const core = S[j], top = Math.max(...axisCross(core));
+      let neck = null, wMin = Infinity;
+      for (let y = CORE_CLEAR; y < top - 1; y += 0.5) {
+        const w = halfWidthAt(core, y);
+        if (w < wMin) { wMin = w; neck = y; }
+        else if (neck !== null && w > 1.4 * wMin + 1) break;   // widens clearly again above the narrowest point
+      }
+      let wAbove = 0; if (neck !== null) for (let y = neck; y < top - 1; y += 0.5) wAbove = Math.max(wAbove, halfWidthAt(core, y));
+      if (neck !== null && wAbove > 1.4 * wMin + 1) {
+        // cut at the highest point below the neck where the ring is still wide enough for the centre tab
+        const need = Math.max(...tabPoly.map(q => Math.abs(q[0]))) + W / 2 + 0.3;
+        for (let yc = neck; yc >= CORE_CLEAR; yc -= 0.5) {
+          if (halfWidthAt(core, yc) < need) continue;
+          const C = clipBelow(core, yc), cut = C && fin(fromCL(C));
+          const dy2 = cut && clearOf(cut, S[j - 1]) ? coreOK(cut, S[j - 1]) : null;
+          if (dy2 !== null) return {rings: S.slice(0, j).map(p => resample(p, step)), core: cut, tabDy: dy2};
+        }
+      }
+      return {rings: S.slice(0, j).map(p => resample(p, step)), core, tabDy: dy};
     }
     return null;
   };

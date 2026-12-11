@@ -1,6 +1,6 @@
 {
   "name": "spiral-ornament-maker",
-  "version": "1.11.0",
+  "version": "1.11.1",
   "private": true,
   "description": "Design flat-printed twisting ring ornaments (Spirify-style) and export STL, in the browser.",
   "scripts": {
