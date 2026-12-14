@@ -1,5 +1,8 @@
 # Changelog
 
+## v1.11.2 — 2026-12-14
+- The preview no longer has the scanline stripes; the rest of the page keeps them.
+
 ## 1.11.1 (2026-12-11)
 
 - Tree: no more long neck. With the new packing the tree's centre ring could run up through the narrow neck
